@@ -1,0 +1,297 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emerald Grimoire — Digital Panel Store</title>
+  <style>
+    :root {
+      --bg: #050806;
+      --page: #0b120e;
+      --card: #0f1914;
+      --green: #00ff7f;
+      --text: #e8fff2;
+      --muted: #8ab89d;
+      --border: rgba(0, 255, 127, 0.25);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #0c2618 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(10px);
+      background: rgba(5, 8, 6, 0.88);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand {
+      font-weight: 800;
+      color: var(--green);
+      text-shadow: 0 0 14px rgba(0, 255, 127, 0.55);
+      font-size: 1.15rem;
+    }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: #102118;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.primary {
+      background: var(--green);
+      color: #031109;
+      border-color: var(--green);
+    }
+    .container { max-width: 1060px; margin: 0 auto; padding: 20px 14px 80px; }
+    .book-page {
+      background: var(--page);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 24px;
+      box-shadow: 0 0 30px rgba(0, 255, 127, 0.08);
+    }
+    .page-title {
+      color: var(--green);
+      font-size: 0.95rem;
+      letter-spacing: 1px;
+      margin-bottom: 14px;
+      border-bottom: 1px dashed var(--border);
+      padding-bottom: 8px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card img {
+      width: 100%;
+      height: 135px;
+      object-fit: cover;
+      border-radius: 8px;
+      background: #060b08;
+    }
+    .packages { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pkg-btn { font-size: 0.8rem; padding: 6px 8px; }
+    .pkg-btn.active { background: var(--green); color: #04130a; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    input {
+      width: 100%;
+      background: #070d0a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🔥 EMERALD GRIMOIRE</div>
+    <div class="tabs">
+      <button class="primary" onclick="switchTab('store')">স্টোর</button>
+      <button onclick="switchTab('admin')">অ্যাডমিন</button>
+      <button onclick="switchTab('orders')">অর্ডার</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <section id="store" class="panel active">
+      <div id="pagesRoot"></div>
+    </section>
+
+    <section id="admin" class="panel">
+      <div class="book-page">
+        <div class="page-title">নতুন প্যানেল / প্রোডাক্ট যোগ করুন</div>
+        <input id="pName" placeholder="প্যানেলের নাম (যেমন: Viper X Panel)" />
+        <input id="pImg" placeholder="ছবির লিংক (URL)" />
+        <input id="pDesc" placeholder="সংক্ষিপ্ত বিবরণ" />
+        <div class="muted">প্যাকেজ (দিন ও দাম — কমা দিয়ে দিন, যেমন: 1 দিন:50, 2 দিন:90, 15 দিন:450)</div>
+        <input id="pPkgs" value="1 দিন:50, 2 দিন:90, 3 দিন:130, 15 দিন:450" />
+        <button class="primary" onclick="addProduct()">সেভ করুন</button>
+      </div>
+    </section>
+
+    <section id="orders" class="panel">
+      <div class="book-page">
+        <div class="page-title">অর্ডার হিস্টোরি</div>
+        <div id="ordersList" class="muted">এখনো কোনো অর্ডার নেই।</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_PRODUCTS = "eg_products_v1";
+    const STORAGE_ORDERS = "eg_orders_v1";
+
+    const defaultProducts = [
+      {
+        id: 1,
+        name: "Shadow Core Panel",
+        image: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=600&q=80",
+        desc: "Fast anti-lag configuration & key system.",
+        packages: [
+          { label: "1 দিন", price: 50 },
+          { label: "2 দিন", price: 90 },
+          { label: "3 দিন", price: 130 },
+          { label: "15 দিন", price: 450 }
+        ]
+      }
+    ];
+
+    let selectedPkg = {};
+
+    function getProducts() {
+      const raw = localStorage.getItem(STORAGE_PRODUCTS);
+      return raw ? JSON.parse(raw) : defaultProducts;
+    }
+
+    function setProducts(items) {
+      localStorage.setItem(STORAGE_PRODUCTS, JSON.stringify(items));
+    }
+
+    function getOrders() {
+      return JSON.parse(localStorage.getItem(STORAGE_ORDERS) || "[]");
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      document.getElementById(name).classList.add("active");
+      if (name === "orders") renderOrders();
+    }
+
+    function parsePackages(text) {
+      return text.split(",").map(part => {
+        const [label, price] = part.split(":").map(s => s.trim());
+        return { label: label || "1 দিন", price: Number(price || 0) };
+      }).filter(p => p.price > 0);
+    }
+
+    function addProduct() {
+      const name = document.getElementById("pName").value.trim();
+      const image = document.getElementById("pImg").value.trim() || defaultProducts[0].image;
+      const desc = document.getElementById("pDesc").value.trim();
+      const packages = parsePackages(document.getElementById("pPkgs").value);
+      if (!name || !packages.length) return alert("নাম ও প্যাকেজ দিন।");
+
+      const items = getProducts();
+      items.unshift({ id: Date.now(), name, image, desc, packages });
+      setProducts(items);
+      renderStore();
+      switchTab("store");
+    }
+
+    function selectPkg(prodId, idx) {
+      selectedPkg[prodId] = idx;
+      renderStore();
+    }
+
+    function buyProduct(prodId) {
+      const prod = getProducts().find(p => p.id === prodId);
+      if (!prod) return;
+      const idx = selectedPkg[prodId] ?? 0;
+      const pkg = prod.packages[idx];
+      const customerInfo = prompt(`${prod.name} (${pkg.label} - ${pkg.price}৳)\nআপনার ইউজার আইডি বা যোগাযোগ নম্বর দিন:`);
+      if (!customerInfo) return;
+
+      const orders = getOrders();
+      orders.unshift({
+        id: Date.now(),
+        productName: prod.name,
+        packageName: pkg.label,
+        price: pkg.price,
+        customerInfo,
+        time: new Date().toLocaleString("bn-BD")
+      });
+      localStorage.setItem(STORAGE_ORDERS, JSON.stringify(orders));
+      alert("অর্ডার সেভ হয়েছে!");
+    }
+
+    function renderStore() {
+      const products = getProducts();
+      const perPage = 4;
+      const root = document.getElementById("pagesRoot");
+      root.innerHTML = "";
+
+      for (let i = 0; i < products.length; i += perPage) {
+        const pageItems = products.slice(i, i + perPage);
+        const pageNum = String(Math.floor(i / perPage) + 1).padStart(2, "0");
+
+        const pageEl = document.createElement("div");
+        pageEl.className = "book-page";
+        pageEl.innerHTML = `<div class="page-title">পৃষ্ঠা ${pageNum}</div><div class="grid"></div>`;
+        const grid = pageEl.querySelector(".grid");
+
+        pageItems.forEach(prod => {
+          const activeIdx = selectedPkg[prod.id] ?? 0;
+          const activePkg = prod.packages[activeIdx] || prod.packages[0];
+
+          const card = document.createElement("div");
+          card.className = "card";
+          card.innerHTML = `
+            <img src="${prod.image}" alt="${prod.name}" />
+            <strong>${prod.name}</strong>
+            <div class="muted">${prod.desc || ""}</div>
+            <div class="packages">
+              ${prod.packages.map((pkg, idx) => `
+                <button class="pkg-btn ${idx === activeIdx ? "active" : ""}" onclick="selectPkg(${prod.id}, ${idx})">
+                  ${pkg.label} - ${pkg.price}৳
+                </button>
+              `).join("")}
+            </div>
+            <button class="primary" onclick="buyProduct(${prod.id})">অর্ডার করুন (${activePkg.price}৳)</button>
+          `;
+          grid.appendChild(card);
+        });
+
+        root.appendChild(pageEl);
+      }
+    }
+
+    function renderOrders() {
+      const orders = getOrders();
+      const box = document.getElementById("ordersList");
+      if (!orders.length) {
+        box.innerHTML = "এখনো কোনো অর্ডার নেই।";
+        return;
+      }
+      box.innerHTML = orders.map(o => `
+        <div style="padding:10px 0;border-bottom:1px solid var(--border)">
+          <strong>${o.productName}</strong> — ${o.packageName} (${o.price}৳)<br/>
+          কাস্টমার: ${o.customerInfo} • ${o.time}
+        </div>
+      `).join("");
+    }
+
+    renderStore();
+  </script>
+</body>
+</html>
